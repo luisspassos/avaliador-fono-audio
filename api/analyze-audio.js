@@ -9,14 +9,14 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { audioBase64, format = "wav", model = "gemini-2.5-flash" } = req.body || {};
+    const { audioBase64, format = "wav", model = "gemini-3.5-flash-lite" } = req.body || {};
 
     if (!audioBase64) {
       return res.status(400).json({ error: "Áudio não enviado." });
     }
 
-    const allowedModels = ["gemini-2.5-flash", "gemini-2.0-flash"];
-    const selectedModel = allowedModels.includes(model) ? model : "gemini-2.5-flash";
+    const allowedModels = ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"];
+    const selectedModel = allowedModels.includes(model) ? model : "gemini-3.5-flash-lite";
     const mimeType = format === "mp3" ? "audio/mp3" : "audio/wav";
 
     const prompt =
