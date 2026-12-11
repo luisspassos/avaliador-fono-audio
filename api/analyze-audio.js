@@ -3,61 +3,54 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({ error: "OPENAI_API_KEY não configurada no servidor." });
+    return res.status(500).json({ error: "GEMINI_API_KEY não configurada no servidor." });
   }
 
   try {
-    const { audioBase64, format = "wav", model = "gpt-audio" } = req.body || {};
+    const { audioBase64, format = "wav", model = "gemini-2.5-flash" } = req.body || {};
 
     if (!audioBase64) {
       return res.status(400).json({ error: "Áudio não enviado." });
     }
 
-    const allowedModels = ["gpt-audio", "gpt-audio-mini", "gpt-audio-1.5"];
-    const selectedModel = allowedModels.includes(model) ? model : "gpt-audio";
-    const audioFormat = format === "mp3" ? "mp3" : "wav";
+    const allowedModels = ["gemini-2.5-flash", "gemini-2.0-flash"];
+    const selectedModel = allowedModels.includes(model) ? model : "gemini-2.5-flash";
+    const mimeType = format === "mp3" ? "audio/mp3" : "audio/wav";
 
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const prompt =
+      "Você é um especialista em fonoaudiologia analisando áudios curtos. " +
+      "Analise este áudio e classifique o som principal em EXATAMENTE uma das 4 categorias:\n" +
+      '- "sopro": som contínuo de ar soprado pela boca (ex: soprar vela, vento suave).\n' +
+      '- "beijo": som curto de estalo labial/sucção de beijo.\n' +
+      '- "estalo": som seco e percussivo de estalo de língua ou lábios.\n' +
+      '- "nenhum dos tres": qualquer outro som (fala, música, silêncio, ruído aleatório, etc.).\n\n' +
+      "Responda EXCLUSIVAMENTE em JSON válido (sem markdown) com as chaves:\n" +
+      '{"classificacao": "sopro" | "beijo" | "estalo" | "nenhum dos tres", "confianca": "alta" | "media" | "baixa", "explicacao": "breve explicação em português"}';
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const response = await fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: selectedModel,
-        modalities: ["text"],
-        messages: [
+        contents: [
           {
-            role: "system",
-            content:
-              "Você é um especialista em fonoaudiologia analisando áudios curtos. " +
-              "Classifique o som principal do áudio em EXATAMENTE uma das 4 categorias:\n" +
-              '- "sopro": som contínuo de ar soprado pela boca (ex: soprar vela, vento suave).\n' +
-              '- "beijo": som curto de estalo labial/sucção de beijo.\n' +
-              '- "estalo": som seco e percussivo de estalo de língua ou lábios.\n' +
-              '- "nenhum dos tres": qualquer outro som (fala, música, silêncio, ruído aleatório, etc.).\n\n' +
-              "Responda EXCLUSIVAMENTE em JSON válido (sem markdown) com as chaves:\n" +
-              '{"classificacao": "sopro" | "beijo" | "estalo" | "nenhum dos tres", "confianca": "alta" | "media" | "baixa", "explicacao": "breve explicação em português"}'
-          },
-          {
-            role: "user",
-            content: [
+            parts: [
+              { text: prompt },
               {
-                type: "text",
-                text: "Analise este áudio e diga se é um sopro, beijo, estalo ou nenhum dos três."
-              },
-              {
-                type: "input_audio",
-                input_audio: {
-                  data: audioBase64,
-                  format: audioFormat
+                inlineData: {
+                  mimeType,
+                  data: audioBase64
                 }
               }
             ]
           }
-        ]
+        ],
+        generationConfig: {
+          responseMimeType: "application/json"
+        }
       })
     });
 
@@ -69,9 +62,9 @@ export default async function handler(req, res) {
       });
     }
 
-    const rawContent = data?.choices?.[0]?.message?.content;
+    const rawContent = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!rawContent) {
-      return res.status(500).json({ error: "A API não retornou conteúdo." });
+      return res.status(500).json({ error: "A API do Gemini não retornou conteúdo." });
     }
 
     const cleaned = rawContent.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
