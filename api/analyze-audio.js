@@ -49,7 +49,10 @@ export default async function handler(req, res) {
           }
         ],
         generationConfig: {
-          responseMimeType: "application/json"
+          responseMimeType: "application/json",
+          thinkingConfig: {
+            thinkingBudget: 24576
+          }
         }
       })
     });
