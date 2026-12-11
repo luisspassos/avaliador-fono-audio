@@ -9,14 +9,14 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { audioBase64, format = "wav", model = "gpt-4o-audio-preview" } = req.body || {};
+    const { audioBase64, format = "wav", model = "gpt-audio" } = req.body || {};
 
     if (!audioBase64) {
       return res.status(400).json({ error: "Áudio não enviado." });
     }
 
-    const allowedModels = ["gpt-4o-audio-preview", "gpt-4o-mini-audio-preview"];
-    const selectedModel = allowedModels.includes(model) ? model : "gpt-4o-audio-preview";
+    const allowedModels = ["gpt-audio", "gpt-audio-mini", "gpt-audio-1.5"];
+    const selectedModel = allowedModels.includes(model) ? model : "gpt-audio";
     const audioFormat = format === "mp3" ? "mp3" : "wav";
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
