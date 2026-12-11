@@ -68,7 +68,13 @@ export default async function handler(req, res) {
     }
 
     const cleaned = rawContent.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
-    const parsed = JSON.parse(cleaned);
+    let parsed;
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch {
+      const sanitized = cleaned.replace(/\\u(?![0-9a-fA-F]{4})/g, "\\\\u");
+      parsed = JSON.parse(sanitized);
+    }
 
     return res.status(200).json(parsed);
   } catch (err) {
