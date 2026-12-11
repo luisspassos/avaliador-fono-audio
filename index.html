@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avaliador de Beijo com GPT</title>
+  <style>
+    :root {
+      --bg: #0f0f14;
+      --card: #181822;
+      --card-border: #2a2a3a;
+      --text: #f3f3f7;
+      --muted: #9ca3af;
+      --accent: #f43f5e;
+      --accent-hover: #e11d48;
+      --gold: #fbbf24;
+      --gold-dim: #3f3622;
+      --error-bg: #2c151b;
+      --error-border: #7f1d1d;
+      --error-text: #fca5a5;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #1d1424 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 16px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .field {
+      margin-bottom: 18px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #e5e7eb;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    input[type="password"],
+    input[type="text"],
+    select {
+      width: 100%;
+      background: #101018;
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .btn-secondary {
+      background: #232332;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 0 14px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      white-space: nowrap;
+      transition: background 0.2s;
+    }
+
+    .btn-secondary:hover {
+      background: #2e2e42;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 560px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .upload-box {
+      border: 2px dashed #35354a;
+      border-radius: 14px;
+      padding: 24px;
+      text-align: center;
+      background: #12121b;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .upload-box:hover,
+    .upload-box.dragover {
+      border-color: var(--accent);
+      background: #191420;
+    }
+
+    .upload-box input[type="file"] {
+      display: none;
+    }
+
+    .upload-box .icon {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    .upload-box span {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .video-preview-wrap {
+      margin-top: 14px;
+      display: none;
+    }
+
+    video {
+      width: 100%;
+      max-height: 320px;
+      border-radius: 12px;
+      background: #000;
+      border: 1px solid var(--card-border);
+    }
+
+    .frames-preview {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 10px 0 4px;
+    }
+
+    .frames-preview img {
+      height: 58px;
+      border-radius: 6px;
+      border: 1px solid var(--card-border);
+      object-fit: cover;
+    }
+
+    .btn-primary {
+      width: 100%;
+      margin-top: 8px;
+      padding: 13px 18px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), #ec4899);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      opacity: 0.93;
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .status {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--muted);
+      min-height: 20px;
+    }
+
+    .error-box {
+      display: none;
+      margin-top: 16px;
+      background: var(--error-bg);
+      border: 1px solid var(--error-border);
+      color: var(--error-text);
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+
+    .result-card {
+      display: none;
+      margin-top: 22px;
+      background: #12121b;
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .score-badge {
+      display: inline-block;
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--gold);
+      margin-bottom: 8px;
+    }
+
+    .stars-row {
+      display: flex;
+      justify-content: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .star {
+      font-size: 1.65rem;
+      color: var(--gold-dim);
+      transition: transform 0.15s;
+    }
+
+    .star.filled {
+      color: var(--gold);
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
+    }
+
+    .comment-text {
+      color: #e5e7eb;
+      font-size: 1rem;
+      line-height: 1.55;
+      background: #181824;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      text-align: left;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>Avaliador de Beijo com GPT</h1>
+      <p>Envie um vídeo, extraia os quadros no navegador e receba uma nota de 0 a 10 estrelas.</p>
+    </header>
+
+    <div class="field">
+      <label for="apiKey">Sua OpenAI API Key</label>
+      <div class="row">
+        <input type="password" id="apiKey" placeholder="sk-..." autocomplete="off" />
+        <button type="button" class="btn-secondary" id="toggleKeyBtn">Mostrar</button>
+      </div>
+      <p class="hint">A chave fica apenas no seu navegador e é enviada direto para a API da OpenAI.</p>
+    </div>
+
+    <div class="grid-2 field">
+      <div>
+        <label for="modelSelect">Modelo</label>
+        <select id="modelSelect">
+          <option value="gpt-6-luna" selected>gpt-6-luna (mais barato / free tier)</option>
+          <option value="gpt-6.2-sol">gpt-6.2-sol (equilibrado)</option>
+          <option value="gpt-6.2-astra">gpt-6.2-astra (mais capaz)</option>
+        </select>
+      </div>
+      <div>
+        <label for="frameCount">Quadros extraídos do vídeo</label>
+        <select id="frameCount">
+          <option value="4">4 quadros (menos tokens)</option>
+          <option value="6" selected>6 quadros (recomendado)</option>
+          <option value="8">8 quadros (mais detalhes)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Vídeo do beijo</label>
+      <div class="upload-box" id="dropZone">
+        <input type="file" id="videoInput" accept="video/*" />
+        <div class="icon">🎬</div>
+        <div><strong>Clique para escolher um vídeo</strong> ou arraste aqui</div>
+        <span id="fileName">Formatos aceitos: MP4, WebM, MOV, etc.</span>
+      </div>
+
+      <div class="video-preview-wrap" id="previewWrap">
+        <video id="videoPreview" controls muted playsinline></video>
+        <div class="frames-preview" id="framesPreview"></div>
+      </div>
+    </div>
+
+    <button type="button" class="btn-primary" id="analyzeBtn">Avaliar Beijo</button>
+    <div class="status" id="statusText"></div>
+    <div class="error-box" id="errorBox"></div>
+
+    <section class="result-card" id="resultCard">
+      <div class="score-badge" id="scoreBadge">0 / 10</div>
+      <div class="stars-row" id="starsRow" aria-label="Nota em estrelas"></div>
+      <p class="comment-text" id="commentText"></p>
+    </section>
+  </main>
+
+  <script>
+    const FIXED_API_KEY = "";
+    const apiKeyInput = document.getElementById("apiKey");
+    apiKeyInput.value = FIXED_API_KEY;
+    const toggleKeyBtn = document.getElementById("toggleKeyBtn");
+    const modelSelect = document.getElementById("modelSelect");
+    const frameCountSelect = document.getElementById("frameCount");
+    const dropZone = document.getElementById("dropZone");
+    const videoInput = document.getElementById("videoInput");
+    const fileNameEl = document.getElementById("fileName");
+    const previewWrap = document.getElementById("previewWrap");
+    const videoPreview = document.getElementById("videoPreview");
+    const framesPreview = document.getElementById("framesPreview");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const statusText = document.getElementById("statusText");
+    const errorBox = document.getElementById("errorBox");
+    const resultCard = document.getElementById("resultCard");
+    const scoreBadge = document.getElementById("scoreBadge");
+    const starsRow = document.getElementById("starsRow");
+    const commentText = document.getElementById("commentText");
+
+    let selectedFile = null;
+    let currentVideoUrl = null;
+
+    toggleKeyBtn.addEventListener("click", () => {
+      const isPassword = apiKeyInput.type === "password";
+      apiKeyInput.type = isPassword ? "text" : "password";
+      toggleKeyBtn.textContent = isPassword ? "Ocultar" : "Mostrar";
+    });
+
+    dropZone.addEventListener("click", () => videoInput.click());
+
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("dragover");
+    });
+
+    dropZone.addEventListener("dragleave", () => {
+      dropZone.classList.remove("dragover");
+    });
+
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      const file = e.dataTransfer.files[0];
+      if (file) handleFile(file);
+    });
+
+    videoInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) handleFile(file);
+    });
+
+    function handleFile(file) {
+      if (!file.type.startsWith("video/")) {
+        showError("Por favor, selecione um arquivo de vídeo válido.");
+        return;
+      }
+      clearError();
+      selectedFile = file;
+      fileNameEl.textContent = `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
+
+      if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
+      currentVideoUrl = URL.createObjectURL(file);
+      videoPreview.src = currentVideoUrl;
+      previewWrap.style.display = "block";
+      framesPreview.innerHTML = "";
+      resultCard.style.display = "none";
+    }
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = "block";
+    }
+
+    function clearError() {
+      errorBox.textContent = "";
+      errorBox.style.display = "none";
+    }
+
+    function waitForEvent(target, eventName) {
+      return new Promise((resolve, reject) => {
+        const onEvent = () => {
+          cleanup();
+          resolve();
+        };
+        const onError = () => {
+          cleanup();
+          reject(new Error("Não foi possível carregar o vídeo no navegador."));
+        };
+        function cleanup() {
+          target.removeEventListener(eventName, onEvent);
+          target.removeEventListener("error", onError);
+        }
+        target.addEventListener(eventName, onEvent, { once: true });
+        target.addEventListener("error", onError, { once: true });
+      });
+    }
+
+    async function extractVideoFrames(file, count) {
+      const video = document.createElement("video");
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = "auto";
+
+      const url = URL.createObjectURL(file);
+      video.src = url;
+
+      try {
+        await waitForEvent(video, "loadedmetadata");
+
+        const duration = video.duration;
+        if (!Number.isFinite(duration) || duration <= 0) {
+          throw new Error("Não foi possível ler a duração do vídeo.");
+        }
+
+        const maxWidth = 512;
+        const scale = video.videoWidth > maxWidth ? maxWidth / video.videoWidth : 1;
+        const width = Math.max(1, Math.round(video.videoWidth * scale));
+        const height = Math.max(1, Math.round(video.videoHeight * scale));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+
+        const frames = [];
+        for (let i = 0; i < count; i++) {
+          // Evita pegar exatamente o frame 0.00s ou o último milissegundo que pode vir preto
+          const ratio = (i + 0.5) / count;
+          const targetTime = Math.min(Math.max(duration * ratio, 0.05), Math.max(duration - 0.05, 0.05));
+          video.currentTime = targetTime;
+          await waitForEvent(video, "seeked");
+
+          ctx.drawImage(video, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
+          frames.push(dataUrl);
+        }
+
+        return frames;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function renderResult(stars, comment) {
+      const clamped = Math.max(0, Math.min(10, Math.round(Number(stars) || 0)));
+      scoreBadge.textContent = `${clamped} / 10`;
+
+      starsRow.innerHTML = "";
+      for (let i = 1; i <= 10; i++) {
+        const star = document.createElement("span");
+        star.className = "star" + (i <= clamped ? " filled" : "");
+        star.textContent = "★";
+        starsRow.appendChild(star);
+      }
+
+      commentText.textContent = comment || "Sem comentário retornado.";
+      resultCard.style.display = "block";
+    }
+
+    analyzeBtn.addEventListener("click", async () => {
+      clearError();
+      resultCard.style.display = "none";
+
+      const apiKey = apiKeyInput.value.trim();
+      if (!apiKey) {
+        showError("Informe sua OpenAI API Key antes de continuar.");
+        return;
+      }
+      if (!selectedFile) {
+        showError("Selecione um vídeo primeiro.");
+        return;
+      }
+
+      analyzeBtn.disabled = true;
+      framesPreview.innerHTML = "";
+
+      try {
+        const count = Number(frameCountSelect.value);
+        statusText.textContent = `Extraindo ${count} quadros do vídeo...`;
+        const frames = await extractVideoFrames(selectedFile, count);
+
+        frames.forEach((src) => {
+          const img = document.createElement("img");
+          img.src = src;
+          img.alt = "Quadro extraído";
+          framesPreview.appendChild(img);
+        });
+
+        statusText.textContent = "Enviando quadros para o GPT...";
+
+        const contentParts = [
+          {
+            type: "text",
+            text:
+              "Estes são quadros sequenciais extraídos de um vídeo. Verifique APENAS se foi feito um beijo simples " +
+              "(um beijinho mesmo, só arredondando/projetando os lábios em formato de biquinho). " +
+              "Avalie de 0 a 10 o quão claro e bem executado foi esse gesto simples de beijinho. " +
+              "Responda EXCLUSIVAMENTE em JSON válido com duas chaves: " +
+              '"estrelas" (número inteiro de 0 a 10) e ' +
+              '"comentario" (um textinho curto em português dizendo se fez o beijinho arredondando os lábios e o quão bem saiu).'
+          },
+          ...frames.map((url) => ({
+            type: "image_url",
+            image_url: { url, detail: "low" }
+          }))
+        ];
+
+        const response = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: modelSelect.value,
+            response_format: { type: "json_object" },
+            reasoning_effort: "low",
+            max_completion_tokens: 1000,
+            messages: [
+              {
+                role: "system",
+                content: "Você analisa quadros de vídeo de forma objetiva para verificar apenas se a pessoa executou um beijo simples (beijinho, arredondando os lábios). Sempre responda em JSON válido."
+              },
+              {
+                role: "user",
+                content: contentParts
+              }
+            ]
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          const apiMsg = data?.error?.message || `Erro HTTP ${response.status}`;
+          throw new Error(apiMsg);
+        }
+
+        const rawContent = data?.choices?.[0]?.message?.content;
+        if (!rawContent) {
+          throw new Error("A API não retornou conteúdo.");
+        }
+
+        const parsed = JSON.parse(rawContent);
+        renderResult(parsed.estrelas, parsed.comentario);
+        statusText.textContent = "Avaliação concluída!";
+      } catch (err) {
+        statusText.textContent = "";
+        showError(`Erro: ${err.message}`);
+      } finally {
+        analyzeBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
